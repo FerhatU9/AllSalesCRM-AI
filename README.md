@@ -4,7 +4,7 @@
 
 AllSales CRM is a local-development software project exploring how B2B sales teams can retrieve policy information, qualify leads consistently, manage a shared pipeline, and request follow-up actions without giving an AI model or automation service unrestricted authority.
 
-> **Development status — November 28, 2026:** Synthetic-data prototype, not a deployed SaaS or a production CRM. The authenticated CRM foundation is on `main`; the locally demonstrated, machine-to-machine follow-up approval workflow is under review in [draft PR #32](https://github.com/FerhatU9/AllSalesCRM-AI/pull/32). The draft feature now includes a separately authorized, retry-safe database-only execution simulation. No external outreach is enabled.
+> **Development status — December 4, 2026:** Synthetic-data prototype, not a deployed SaaS or a production CRM. The authenticated CRM foundation is on `main`; the locally demonstrated, machine-to-machine follow-up approval workflow is under review in [draft PR #32](https://github.com/FerhatU9/AllSalesCRM-AI/pull/32). The draft feature now includes a separately authorized, retry-safe database-only execution simulation. No external outreach is enabled.
 
 ## Start here
 
@@ -16,6 +16,7 @@ AllSales CRM is a local-development software project exploring how B2B sales tea
 | [LangGraph lead recommendations](docs/LEAD_RECOMMENDATIONS.md) | Read-only, status-driven review guidance (validated local-rules panel) |
 | [Structured qualification preview](docs/QUALIFICATION_PREVIEW.md) | Draft: deterministic score with opt-in Gemini/Claude policy explanation |
 | [Qualification history and dashboard](docs/QUALIFICATION_HISTORY.md) | Draft: explicitly save derived decisions; organization-scoped latest-decision metrics |
+| [Development walkthrough](docs/DEVELOPMENT_WALKTHROUGH.md) | Learn the technology flow, development commands and dashboard reliability fix |
 | [Project status and limitations](docs/PROJECT_STATUS.md) | Demonstrated behavior, automated checks and open gates |
 | [Product roadmap](docs/PRODUCTION_PLAN.md) | Hands-on implementation milestones toward a controlled pilot |
 | [Public website source](site/) | Static product showcase; it does not run the CRM backend or provide live customer access |
@@ -85,7 +86,7 @@ The local n8n workflow retained one matching approved request and successfully t
 
 ## LangGraph lead recommendations (draft feature)
 
-The first LangGraph workflow reads two derived facts from an authorized lead: its stored status and whether it has a summary. Conditional routing produces review or hold guidance; the follow-up page displays it without creating or executing a request. This is local rule orchestration, not LLM-generated advice. See the [implementation and local validation guide](docs/LEAD_RECOMMENDATIONS.md). The developer demonstrated this panel and execution timestamps in the authenticated workspace. A separate [structured qualification preview](docs/QUALIFICATION_PREVIEW.md) evaluates explicitly supplied fictional inputs and optionally explains the deterministic score via Gemini or Claude. The local authenticated form and both Dify connections have been demonstrated; both models initially abstained after configuration. With the revised query, Gemini explained the 85-point breakdown, Tier A and SMB routing; Claude explained the tier and routing but abstained on the breakdown. Neither reported source documents. Citation verification remains open. The [qualification history and dashboard](docs/QUALIFICATION_HISTORY.md) adds explicit persistence of reviewed deterministic decisions and organization-scoped latest-decision metrics. Local authenticated persistence validation is pending.
+The first LangGraph workflow reads two derived facts from an authorized lead: its stored status and whether it has a summary. Conditional routing produces review or hold guidance; the follow-up page displays it without creating or executing a request. This is local rule orchestration, not LLM-generated advice. See the [implementation and local validation guide](docs/LEAD_RECOMMENDATIONS.md). The developer demonstrated this panel and execution timestamps in the authenticated workspace. A separate [structured qualification preview](docs/QUALIFICATION_PREVIEW.md) evaluates explicitly supplied fictional inputs and optionally explains the deterministic score via Gemini or Claude. The local authenticated form and both Dify connections have been demonstrated; both models initially abstained after configuration. With the revised query, Gemini explained the 85-point breakdown, Tier A and SMB routing; Claude explained the tier and routing but abstained on the breakdown. Neither reported source documents. Citation verification remains open. The [qualification history and dashboard](docs/QUALIFICATION_HISTORY.md) adds explicit persistence of reviewed deterministic decisions and organization-scoped latest-decision metrics. Migration 006 and the updated authenticated organization workspace were verified locally; the explicit save/refresh/dashboard journey remains to be demonstrated.
 
 ## Run locally
 
@@ -125,11 +126,12 @@ For the draft automation feature, use the [follow-up guide](docs/FOLLOWUP_AUTOMA
 
 ## Validation and evaluation
 
-**Validated feature snapshot:** [da5af67](https://github.com/FerhatU9/AllSalesCRM-AI/commit/da5af676d757e6500026c47b3f2042e8e1210e5b).
+**Earlier validated follow-up snapshot:** [da5af67](https://github.com/FerhatU9/AllSalesCRM-AI/commit/da5af676d757e6500026c47b3f2042e8e1210e5b).
 
 - All five PR workflows passed: Python tests, web workspace checks, browser smoke tests, PostgreSQL integration and CodeQL.
 - Developer-observed full local Python regression: 122 passed, 1 skipped, 7 warnings, 21 subtests passed. Automated execution cases passed; a local n8n execution returned `executed`. Local PostgreSQL migration 005 applied successfully.
 - Development Auth0 browser journey verified login/logout, membership, lead persistence and owner/viewer presentation. Owner approval/rejection and n8n machine approval denial were tested on the feature branch.
+- Qualification history snapshot [4fc0fcc](https://github.com/FerhatU9/AllSalesCRM-AI/commit/4fc0fcc4510dd4f8c3b043404fd687867983a1c2): all five PR workflows passed; developer verified migration 006 and **153 passed, 1 skipped, 9 warnings, 21 subtests passed**. The December dashboard update uses one consistent database statement and adds concurrent-write regression coverage.
 - The earlier 118-pass local baseline is historical. Check [current Actions runs](https://github.com/FerhatU9/AllSalesCRM-AI/actions) for the latest results. Browser smoke checks are not a full authenticated browser suite; PostgreSQL CI covers migrations and lead isolation, not all follow-up concurrency behavior.
 
 | Curated evaluation metric | Gemini | Claude |

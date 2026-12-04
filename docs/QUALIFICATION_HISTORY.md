@@ -1,6 +1,6 @@
 # Qualification history and sales intelligence dashboard
 
-**Status (28 November 2026):** implemented on the draft feature branch; offline API/migration tests, TypeScript and a synthetic-config production build passed. The real authenticated browser and local PostgreSQL journey for this milestone remain to be demonstrated.
+**Status (4 December 2026):** implemented on the draft feature branch. All five GitHub checks passed at 4fc0fcc. The developer confirmed local migration 006 and displayed the updated authenticated organization workspace; explicit save/reload/dashboard validation remains pending. The database-read reliability update and regression tests are described below.
 
 ## Why this milestone exists
 
@@ -51,5 +51,5 @@ Read and write paths are tenant-scoped, human-only, and no-store. PostgreSQL loc
 
 - Automated migration 005 → 006 on populated SQLite data; downgrade tested on disposable data only. API regression covers no-write preview, recomputation, invalid submitted scores, stale decisions, same-key retry, conflicting actor, viewer/machine denial, cross-tenant access, archived history, aggregate/latest semantics, pagination (including empty organizations and pages), data minimization and unchanged lead/follow-up records.
 - The disposable PostgreSQL CI case now verifies 006, save/retry, tenant isolation, dashboard JSON aggregates, reviewer persistence and an explicit dashboard consistency regression: a second transaction archives a synthetic lead immediately after the dashboard data statement executes. The response retains a coherent view and the next request observes the archive. PostgreSQL-specific execution is skipped without a disposable service.
-- Full local suite: **153 passed, 1 skipped, 10 warnings, 21 subtests passed**. TypeScript and synthetic production build passed. The new authenticated browser journey, running against the developer's existing local PostgreSQL, remains pending. No live provider calls were made for this milestone.
+- At 4fc0fcc, the developer's local suite reported **153 passed, 1 skipped, 9 warnings, 21 subtests passed**; TypeScript and synthetic production build passed, as did all five GitHub checks. The December update passed 153 offline tests and 21 subtests with one skipped disposable PostgreSQL test; CI confirmation of the extended test remains pending at this writing. Explicit authenticated save/reload/dashboard validation remains pending. No live provider calls were made for this milestone.
 - Database-enforced tenancy, immutable audit infrastructure, real-lifecycle schema versioning, concurrent load testing, authenticated browser automation, production privacy review and controls remain release gates.

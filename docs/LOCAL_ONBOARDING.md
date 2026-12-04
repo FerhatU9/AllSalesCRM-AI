@@ -30,7 +30,7 @@ From the repository root with your Python virtual environment:
 .\.venv\Scripts\python.exe -m alembic upgrade head
 ```
 
-The Alembic migrations create organization, identity, membership, synthetic lead and lead activity tables. The audit records are development-grade, not tamper-proof.
+The Alembic migrations create organization, identity, membership, synthetic lead, lead activity, follow-up and qualification history tables on the draft feature branch (migration 006). The audit records are development-grade, not tamper-proof.
 
 ## 3. Configure a development identity
 
@@ -46,7 +46,7 @@ This creates **AllSales Demo** and owner membership for that exact identity. Re-
 
 ## 5. Run the web interface
 
-Run the Python API on `127.0.0.1:8000` and the Next.js application on `localhost:3000`, following [customer web setup](CUSTOMER_WEB.md). Sign in with the same development account and check that only your assigned organization appears. Use synthetic leads only.
+Run the Python API on the configured loopback address (the demonstrated CRM uses `127.0.0.1:8001`) and Next.js on the exact configured local browser origin (the demonstrated CRM uses `http://127.0.0.1:3000`), following [customer web setup](CUSTOMER_WEB.md). Sign in with the same development account and check that only your assigned organization appears. Use synthetic leads only.
 
 ## 6. PostgreSQL CI verification
 

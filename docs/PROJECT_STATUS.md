@@ -1,6 +1,6 @@
 # Project status and limitations
 
-**Snapshot: November 28, 2026.** Local development prototype using synthetic sales policies, fictional leads and a local development Auth0 tenant. The [technical engineering report](AllSales_CRM_Technical_Report.pdf) records the earlier approval-stage snapshot (1409a49); this status page includes the later execution and sales-intelligence milestones.
+**Snapshot: December 4, 2026.** Local development prototype using synthetic sales policies, fictional leads and a local development Auth0 tenant. The [technical engineering report](AllSales_CRM_Technical_Report.pdf) records the earlier approval-stage snapshot (1409a49); this status page includes the later execution and sales-intelligence milestones.
 
 ## Main foundation
 
@@ -33,10 +33,12 @@
 - A separate LangGraph conditional branch explains derived policy facts through the explicitly selected Dify Gemini or Claude Chatflow. No raw contact identifiers, free text, CRM tokens or tenant IDs enter that prompt. This is advisory, not approval; failed provider calls preserve the deterministic result.
 - The existing approval/execution boundary remains independent. See [qualification preview guide](QUALIFICATION_PREVIEW.md).
 
-## Qualification history and sales intelligence — implemented, local validation pending
+## Qualification history and sales intelligence — migration verified, browser save validation pending
 
 - Migration 006 adds append-only derived decision snapshots linked to the lead and verified human reviewer. Explicit save re-evaluates the rules and rejects changed decisions; same-key retries return the existing snapshot. Raw form inputs and Dify text are excluded.
 - Human owner/admin/sales members may save; viewers read only. Machine callers and unassigned tenants are denied. The dashboard counts latest saved decisions per active lead, not historical repetitions; archived history remains readable.
+- Migration 006 and the updated authenticated organization workspace were demonstrated locally. The explicit preview/save/reload/dashboard journey has not yet been evidenced.
+- The December reliability update reads total metrics and the page in one consistent SQL statement; empty pages preserve totals. A PostgreSQL regression simulates a concurrent archive.
 - No lead status update, follow-up approval, delivery or model call occurs during save. See [qualification history and dashboard](QUALIFICATION_HISTORY.md).
 
 ## Recorded evidence
@@ -47,10 +49,13 @@
 | Qualification preview implementation checkout | 135 passed, 1 skipped, 7 warnings, 21 subtests passed; TypeScript and production build passed. Provider integration mocked; the authenticated local preview returned 85/100 Tier A for the synthetic sample. Initially both provider keys were missing; after configuring them, both live model routes returned a canonical no-evidence answer. Connectivity is demonstrated, grounded explanation quality is not. |
 | Retrieval-query and abstention update | 152 passed, 1 skipped, 7 warnings, 21 subtests passed; TypeScript/build passed. Explicit handbook-section query; distinguish a model's no-evidence response from completed explanation, with score unchanged. Live revised query demonstrated: Gemini supported all four components, tier and routing; Claude supported tier and routing but abstained on the breakdown. Neither reported source documents; grounded citation completeness remains unverified. |
 | Qualification history/dashboard checkout | 153 passed, 1 skipped, 10 warnings, 21 subtests passed; TypeScript/build passed. PostgreSQL CI case extended; new live local persistence journey pending. |
+| Qualification history local validation at 4fc0fcc | Migration 006 (head), 153 passed, 1 skipped, 9 warnings, 21 subtests passed; updated organization workspace displayed. Explicit qualification save/reload/dashboard not yet evidenced. |
+| GitHub Actions at 4fc0fcc | 5/5 completed successfully: Python, web, browser smoke, PostgreSQL integration and CodeQL |
+| December 4 dashboard reliability checkout | 153 passed, 1 skipped, 21 subtests passed; Python syntax and Alembic head checked locally. CI verification of the new real PostgreSQL concurrency case pending. |
 | GitHub Actions at b1dcccc | 5/5: Python, web, browser smoke, PostgreSQL integration and CodeQL |
 | Local full Python regression at da5af67 | 122 passed, 1 skipped, 7 warnings, 21 subtests passed (developer-observed) |
 | GitHub Actions at da5af67 | 5/5: Python, web, browser smoke, PostgreSQL integration and CodeQL |
-| Local PostgreSQL | Migration 005 applied; real local synthetic lead and follow-up data persisted |
+| Local PostgreSQL | Migration 006 applied; earlier synthetic lead and follow-up data persisted. New qualification save/reload not yet evidenced. |
 | Local human identity journey | Login/logout; creation/update; persistence across sessions; unassigned identity, cross-organization 404, viewer presentation; owner approval/rejection |
 | Local machine journey | Successful token, restricted organization, request, 403 approval denial, approved-result verification and database-only execution |
 | Dual-model evaluation | 34 final answers across 17 curated questions/model after retries; correct essential facts in manual review, with completeness and reference limitations |
@@ -63,7 +68,7 @@ The dedicated PostgreSQL CI workflow covers migrations and lead isolation. Follo
 
 - Review least-privilege Auth0 grants, the locally reproduced template, direct live replay/timestamp evidence, the draft feature and full PostgreSQL execution concurrency/ownership and changed-lead-state cases. No scheduled execution or real outreach.
 - Self-service organization onboarding, invitations, role administration, full authenticated browser automation and live-token negative write tests.
-- Validate the new qualification history/dashboard against local PostgreSQL and investigate missing Dify source reporting; validate grounded model explanations using synthetic data. The deterministic authenticated preview has been demonstrated. Organization-specific retrieval, source-span citations, abstention and leakage evaluation remain outstanding.
+- Complete the explicit qualification save/reload/dashboard journey against local PostgreSQL and investigate missing Dify source reporting; validate grounded model explanations using synthetic data. The deterministic authenticated preview has been demonstrated. Organization-specific retrieval, source-span citations, abstention and leakage evaluation remain outstanding.
 - Database-enforced tenant isolation, tamper-resistant audit retention, independent security/privacy assessment.
 - Staging deployment, backups and restore drills, load testing, rate limiting, monitoring, support and controlled pilot.
 
