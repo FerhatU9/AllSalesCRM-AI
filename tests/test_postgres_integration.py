@@ -6,13 +6,13 @@ Never run with real customer data.
 from __future__ import annotations
 
 import os
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, inspect, select
+from sqlalchemy import create_engine, event, inspect, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from allsales.auth import VerifiedIdentity, get_verified_identity
@@ -100,6 +100,43 @@ def test_postgres_migrations_and_tenant_isolation(monkeypatch):
             assert dashboard.json()["tier_a"] == 1
             assert dashboard.json()["evaluated"] == 1
             assert dashboard.json()["leads"][0]["latest"] == saved.json()
+            assert client.get(dashboard_path + "?offset=1").json() == {
+                **dashboard.json(), "leads": [],
+            }
+
+            # Force a different transaction to archive this lead after the first
+            # dashboard data SELECT has executed. One statement sees one snapshot;
+            # the previous two-query implementation would return a count of one
+            # but an empty list. Direct fixture mutation is confined to CI.
+            modified = False
+
+            def archive_during_read(conn, cursor, statement, params, context, executemany):
+                nonlocal modified
+                if modified or "qualification_records" not in statement.lower():
+                    return
+                if not statement.lstrip().upper().startswith(("SELECT", "WITH")):
+                    return
+                modified = True  # prevent recursion on the writer connection
+                with engine.begin() as writer:
+                    writer.execute(update(LeadRecord).where(LeadRecord.id == records_lead_id)
+                                   .values(status="archived"))
+
+            records_lead_id = UUID(lead_id)
+            event.listen(engine, "after_cursor_execute", archive_during_read)
+            try:
+                consistent = client.get(dashboard_path)
+                assert modified, "Concurrency hook did not run"
+                assert consistent.status_code == 200, consistent.text
+                assert consistent.json() == dashboard.json()
+                after_archive = client.get(dashboard_path).json()
+                assert after_archive["total_active"] == 0
+                assert after_archive["leads"] == []
+            finally:
+                event.remove(engine, "after_cursor_execute", archive_during_read)
+                with engine.begin() as writer:
+                    writer.execute(update(LeadRecord).where(LeadRecord.id == records_lead_id)
+                                   .values(status="qualified"))
+
             assert client.get(path(org_a_id, lead_id) + "/activity").status_code == 403
             assert client.get(path(org_b_id)).status_code == 404
             assert client.get(path(org_b_id, lead_id)).status_code == 404
@@ -120,6 +157,10 @@ def test_postgres_migrations_and_tenant_isolation(monkeypatch):
 
             set_identity("bob")
             assert client.get(path(org_b_id)).json() == []
+            assert client.get(f"/v1/organizations/{org_b_id}/qualification-dashboard").json() == {
+                "total_active": 0, "evaluated": 0, "not_evaluated": 0,
+                "needs_clarification": 0, "tier_a": 0, "tier_b": 0, "tier_c": 0, "leads": [],
+            }
             assert client.get(path(org_a_id, lead_id)).status_code == 404
             assert client.get(path(org_a_id)).status_code == 404
             assert client.get(path(org_a_id, lead_id) + "/activity").status_code == 404

@@ -32,12 +32,14 @@ def test_migrated_history_dashboard_and_security(monkeypatch, tmp_path):
     issuer = "https://identity.example/"
     with Session(engine) as db:
         a, b = Organization(slug="a", display_name="A"), Organization(slug="b", display_name="B")
+        empty = Organization(slug="empty", display_name="Empty Synthetic Organization")
         people = {name: Identity(issuer=issuer,subject=name) for name in ("owner", "sales", "viewer", "other", "robot@clients")}
-        db.add_all([a, b, *people.values()])
+        db.add_all([a, b, empty, *people.values()])
         db.flush()
         for name, org, role in (("owner",a,"owner"),("sales",a,"sales"),("viewer",a,"viewer"),
                                 ("other",b,"owner"),("robot@clients",a,"automation")):
             db.add(Membership(organization_id=org.id, identity_id=people[name].id, role=role))
+        db.add(Membership(organization_id=empty.id, identity_id=people["owner"].id, role="owner"))
         leads = [LeadRecord(organization_id=org.id,created_by_identity_id=people[name].id,
                             company_name=company,summary="Synthetic use case",status=status)
                  for org,name,company,status in [
@@ -46,7 +48,7 @@ def test_migrated_history_dashboard_and_security(monkeypatch, tmp_path):
                  ]]
         db.add_all(leads)
         db.flush()
-        org_a, org_b = a.id, b.id
+        org_a, org_b, org_empty = a.id, b.id, empty.id
         first, second, third, archive, foreign = [x.id for x in leads]
         actor_id = people["owner"].id
         db.commit()
@@ -84,6 +86,10 @@ def test_migrated_history_dashboard_and_security(monkeypatch, tmp_path):
         with TestClient(api.app) as client:
             assert client.get(dashboard()).status_code == 401
             login("owner")
+            assert client.get(dashboard(org_empty)).json() == {
+                "total_active": 0, "evaluated": 0, "not_evaluated": 0,
+                "needs_clarification": 0, "tier_a": 0, "tier_b": 0, "tier_c": 0, "leads": [],
+            }
             initial = client.get(dashboard()).json()
             assert initial["total_active"] == 3 and initial["not_evaluated"] == 3
             digest = preview(client)
@@ -129,6 +135,11 @@ def test_migrated_history_dashboard_and_security(monkeypatch, tmp_path):
             assert len(d["leads"]) == 1
             assert d["leads"][0]["latest"]["decision"]["priority_tier"] == "B"
             assert client.get(dashboard()+"?limit=1&offset=2").json()["leads"][0]["id"] == str(second)
+
+            # Empty page is not an empty organization; aggregate counts survive pagination.
+            beyond_end = client.get(dashboard()+"?limit=1&offset=3").json()
+            assert beyond_end == {**d, "leads": []}
+            assert client.get(dashboard()+"?limit=0").status_code == 422
 
             # Stale reviewed result cannot be saved after a status change.
             d4 = preview(client,third)

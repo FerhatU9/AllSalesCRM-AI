@@ -7,7 +7,7 @@ import hmac
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, select, true
 from sqlalchemy.exc import IntegrityError
 
 from allsales.auth import VerifiedIdentity, get_verified_identity
@@ -159,27 +159,57 @@ def qualification_dashboard(
         .where(*active).group_by(QualificationRecord.lead_id).subquery()
     )
 
-    def scoped_latest(statement):
-        return (
-            statement.select_from(LeadRecord)
-            .outerjoin(latest, latest.c.lead_id == LeadRecord.id)
-            .outerjoin(QualificationRecord, QualificationRecord.sequence == latest.c.sequence)
-            .where(*active)
+    # Use one SQL statement for the metrics and paginated rows. At PostgreSQL's
+    # default READ COMMITTED isolation, two SELECTs can see different commits.
+    # A CTE (named subquery) supplies the same active/latest relation to both.
+    active_latest = (
+        select(
+            LeadRecord.id.label("lead_id"),
+            LeadRecord.company_name,
+            LeadRecord.status,
+            QualificationRecord.sequence.label("snapshot_sequence"),
+            QualificationRecord.decision["priority_tier"].as_string().label("priority_tier"),
         )
-
-    tier = QualificationRecord.decision["priority_tier"].as_string()
-    count_statement = scoped_latest(select(
-        func.count(LeadRecord.id), func.count(QualificationRecord.sequence),
-        *(func.coalesce(func.sum(case((tier == value, 1), else_=0)), 0) for value in ("A", "B", "C")),
-    ))
-    total, evaluated, a, b, c = session.execute(count_statement).one()
-    rows = session.execute(scoped_latest(select(LeadRecord, QualificationRecord))
-        .order_by(LeadRecord.company_name, LeadRecord.id).limit(limit).offset(offset)).all()
+        .select_from(LeadRecord)
+        .outerjoin(latest, latest.c.lead_id == LeadRecord.id)
+        .outerjoin(QualificationRecord, QualificationRecord.sequence == latest.c.sequence)
+        .where(*active)
+        .cte("active_latest")
+    )
+    metrics = select(
+        func.count(active_latest.c.lead_id).label("total_active"),
+        func.count(active_latest.c.snapshot_sequence).label("evaluated"),
+        *(
+            func.coalesce(func.sum(case((active_latest.c.priority_tier == tier, 1), else_=0)), 0)
+            .label(f"tier_{tier.lower()}")
+            for tier in ("A", "B", "C")
+        ),
+    ).cte("metrics")
+    page = (
+        select(active_latest.c.lead_id, active_latest.c.company_name,
+               active_latest.c.status, active_latest.c.snapshot_sequence)
+        .order_by(active_latest.c.company_name, active_latest.c.lead_id)
+        .limit(limit).offset(offset)
+        .cte("page")
+    )
+    # Metrics always has one aggregate row, even when the requested page is empty.
+    # The left join preserves that row; snapshot details are loaded only for page rows.
+    statement = (
+        select(metrics.c.total_active, metrics.c.evaluated,
+               metrics.c.tier_a, metrics.c.tier_b, metrics.c.tier_c,
+               page.c.lead_id, page.c.company_name, page.c.status, QualificationRecord)
+        .select_from(metrics)
+        .outerjoin(page, true())
+        .outerjoin(QualificationRecord, QualificationRecord.sequence == page.c.snapshot_sequence)
+        .order_by(page.c.company_name, page.c.lead_id)
+    )
+    rows = session.execute(statement).all()
+    total, evaluated, a, b, c = rows[0][:5]
     return QualificationDashboard(
         total_active=total, evaluated=evaluated, not_evaluated=total - evaluated,
         needs_clarification=evaluated - a - b - c, tier_a=a, tier_b=b, tier_c=c,
         leads=[DashboardLead(
-            id=lead.id, company_name=lead.company_name, status=lead.status,
+            id=lead_id, company_name=company_name, status=status,
             latest=_view(snapshot) if snapshot else None,
-        ) for lead, snapshot in rows],
+        ) for _, _, _, _, _, lead_id, company_name, status, snapshot in rows if lead_id is not None],
     )
